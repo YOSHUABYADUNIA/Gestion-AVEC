@@ -29,6 +29,12 @@ Dans **Paramètres**, choisissez si les intérêts d’un crédit sont comptabil
 
 Les projets sont classés en **En cours**, **En attente** ou **Réalisé**. Vous pouvez sélectionner plusieurs membres dédiés. Le budget est imputé sur les intérêts accumulés disponibles ; une alerte et une confirmation sont affichées en cas de dépassement.
 
+## Modifier ou supprimer des données
+
+Utilisez les boutons **Modifier** et **Supprimer** sur les cartes des membres, opérations et projets. L’AVEC active peut aussi être modifiée ou supprimée dans **Paramètres**.
+
+La suppression est confirmée avant exécution. Supprimer une AVEC efface ses données ; supprimer un membre ou un crédit retire aussi les dépendances liées pour éviter les enregistrements orphelins.
+
 ## Sauvegarde et restauration
 
 Dans **Paramètres** :
@@ -49,13 +55,15 @@ Publiez le contenu de `dist` sur un serveur HTTPS. Dans Chrome Android, ouvrez l
 
 ```bash
 npm run build
-npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "Gestion AVEC" com.exemple.gestionavec --web-dir=dist
 npx cap add android
 npx cap sync android
 ```
 
-Ouvrez le dossier `android` dans Android Studio pour compiler l’APK ou l’AAB.
+Utilisez Node.js 24 et Java 21. Ouvrez le dossier `android` dans Android Studio pour compiler l’APK ou l’AAB.
+
+### Compilation automatique
+
+Le workflow GitHub Actions **Build Android APK** compile automatiquement un APK debug et le publie comme artifact du workflow. Il s’exécute sur les push et les pull requests.
 
 ### TWA
 

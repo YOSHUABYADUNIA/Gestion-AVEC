@@ -7,17 +7,13 @@ import {
   type ReactNode,
 } from 'react';
 import { calculateAvecMetrics } from '../services/avecCalculator';
+import { withoutAvec, withoutMember, withoutTransaction } from '../services/dataMutations';
 import {
   clearBackupData,
   getActiveAvecId,
   getBackupData,
   replaceBackupData,
-  saveAvec,
-  saveMember,
-  saveProject,
-  saveTransaction,
   setActiveAvecId,
-  updateAvec,
 } from '../services/db';
 import { clearPin } from '../services/pin';
 import type { Avec, BackupData, Member, Project, Transaction } from '../types';
@@ -41,10 +37,18 @@ interface AppContextValue {
   metrics: ReturnType<typeof calculateAvecMetrics> | null;
   loading: boolean;
   addAvec: (avec: Avec) => Promise<void>;
+  updateAvec: (avec: Avec) => Promise<void>;
+  deleteAvec: (id: string) => Promise<void>;
   selectAvec: (id: string) => void;
   addMember: (member: Member) => Promise<void>;
+  updateMember: (member: Member) => Promise<void>;
+  deleteMember: (id: string) => Promise<void>;
   addTransaction: (transaction: Transaction) => Promise<void>;
+  updateTransaction: (transaction: Transaction) => Promise<void>;
+  deleteTransaction: (id: string) => Promise<void>;
   addProject: (project: Project) => Promise<void>;
+  updateProject: (project: Project) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
   changeInterestMode: (mode: Avec['interestMode']) => Promise<void>;
   importData: (data: BackupData) => Promise<void>;
   resetData: () => Promise<void>;
@@ -82,11 +86,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeAvec, data.members, data.transactions, data.projects],
   );
 
+  async function commit(next: BackupData) {
+    const updated = { ...next, exportedAt: new Date().toISOString() };
+    await replaceBackupData(updated);
+    setData(updated);
+  }
+
   async function addAvec(avec: Avec) {
-    await saveAvec(avec);
-    setData((previous) => ({ ...previous, avecs: [...previous.avecs, avec] }));
+    await commit({ ...data, avecs: [...data.avecs, avec] });
     setActiveId(avec.id);
     setActiveAvecId(avec.id);
+  }
+
+  async function updateAvec(updated: Avec) {
+    await commit({ ...data, avecs: data.avecs.map((avec) => (avec.id === updated.id ? updated : avec)) });
+  }
+
+  async function deleteAvec(id: string) {
+    const next = withoutAvec(data, id);
+    await commit(next);
+    if (activeAvecId === id) {
+      const nextActive = next.avecs[0] ?? null;
+      setActiveId(nextActive?.id ?? null);
+      setActiveAvecId(nextActive?.id ?? null);
+    }
   }
 
   function selectAvec(id: string) {
@@ -95,28 +118,58 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
 
   async function addMember(member: Member) {
-    await saveMember(member);
-    setData((previous) => ({ ...previous, members: [...previous.members, member] }));
+    await commit({ ...data, members: [...data.members, member] });
+  }
+
+  async function updateMember(updated: Member) {
+    const existing = data.members.find((member) => member.id === updated.id);
+    const safeMember = existing ? { ...updated, avecId: existing.avecId } : updated;
+    await commit({ ...data, members: data.members.map((member) => (member.id === safeMember.id ? safeMember : member)) });
+  }
+
+  async function deleteMember(id: string) {
+    if (!data.members.some((member) => member.id === id)) return;
+    await commit(withoutMember(data, id));
   }
 
   async function addTransaction(transaction: Transaction) {
-    await saveTransaction(transaction);
-    setData((previous) => ({ ...previous, transactions: [...previous.transactions, transaction] }));
+    await commit({ ...data, transactions: [...data.transactions, transaction] });
+  }
+
+  async function updateTransaction(updated: Transaction) {
+    const existing = data.transactions.find((transaction) => transaction.id === updated.id);
+    const safeTransaction = existing ? { ...updated, avecId: existing.avecId } : updated;
+    const removeRepayments = existing?.type === 'credit' && safeTransaction.type !== 'credit';
+    const next: BackupData = {
+      ...data,
+      transactions: data.transactions
+        .filter((transaction) => !(removeRepayments && transaction.type === 'repayment' && transaction.creditId === safeTransaction.id))
+        .map((transaction) => (transaction.id === safeTransaction.id ? safeTransaction : transaction)),
+    };
+    await commit(next);
+  }
+
+  async function deleteTransaction(id: string) {
+    await commit(withoutTransaction(data, id));
   }
 
   async function addProject(project: Project) {
-    await saveProject(project);
-    setData((previous) => ({ ...previous, projects: [...previous.projects, project] }));
+    await commit({ ...data, projects: [...data.projects, project] });
+  }
+
+  async function updateProject(updated: Project) {
+    const existing = data.projects.find((project) => project.id === updated.id);
+    const safeProject = existing ? { ...updated, avecId: existing.avecId } : updated;
+    await commit({ ...data, projects: data.projects.map((project) => (project.id === safeProject.id ? safeProject : project)) });
+  }
+
+  async function deleteProject(id: string) {
+    await commit({ ...data, projects: data.projects.filter((project) => project.id !== id) });
   }
 
   async function changeInterestMode(mode: Avec['interestMode']) {
     if (!activeAvec) return;
-    const updated = { ...activeAvec, interestMode: mode };
-    await updateAvec(updated);
-    setData((previous) => ({
-      ...previous,
-      avecs: previous.avecs.map((avec) => (avec.id === updated.id ? updated : avec)),
-    }));
+    await updateAvec({ ...activeAvec, interestMode: mode });
   }
 
   async function importData(imported: BackupData) {
@@ -143,10 +196,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     metrics,
     loading,
     addAvec,
+    updateAvec,
+    deleteAvec,
     selectAvec,
     addMember,
+    updateMember,
+    deleteMember,
     addTransaction,
+    updateTransaction,
+    deleteTransaction,
     addProject,
+    updateProject,
+    deleteProject,
     changeInterestMode,
     importData,
     resetData,

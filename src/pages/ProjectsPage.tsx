@@ -7,9 +7,10 @@ import { formatDate, formatMoney, todayInput, uid } from '../utils';
 const STATUSES: ProjectStatus[] = ['En cours', 'En attente', 'Réalisé'];
 
 export function ProjectsPage() {
-  const { data, activeAvec, metrics, addProject } = useApp();
+  const { data, activeAvec, metrics, addProject, updateProject, deleteProject } = useApp();
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | 'Tous'>('Tous');
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [nature, setNature] = useState('');
   const [budget, setBudget] = useState('');
@@ -30,10 +31,42 @@ export function ProjectsPage() {
     .filter((project) => statusFilter === 'Tous' || project.status === statusFilter)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const numericBudget = Number(budget) || 0;
-  const budgetExceeded = Boolean(activeAvec && metrics && numericBudget > metrics.totalInterestAvailable);
+  const existingProject = editingId ? projects.find((project) => project.id === editingId) : undefined;
+  const projectedAvailable = metrics
+    ? metrics.totalInterestAccrued - (metrics.totalProjectBudget - (existingProject?.budget ?? 0))
+    : 0;
+  const budgetExceeded = Boolean(activeAvec && metrics && numericBudget > projectedAvailable);
+
+  function resetForm() {
+    setEditingId(null);
+    setName('');
+    setNature('');
+    setBudget('');
+    setDeadline(todayInput());
+    setStatus('En cours');
+    setMemberIds([]);
+    setError('');
+  }
 
   function toggleMember(id: string) {
     setMemberIds((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+  }
+
+  function openEdit(project: Project) {
+    setEditingId(project.id);
+    setName(project.name);
+    setNature(project.nature);
+    setBudget(String(project.budget));
+    setDeadline(project.deadline);
+    setStatus(project.status);
+    setMemberIds([...project.memberIds]);
+    setError('');
+    setShowForm(true);
+  }
+
+  async function removeProject(project: Project) {
+    if (!window.confirm(`Supprimer le projet « ${project.name} » ? Son budget sera libéré des intérêts imputés.`)) return;
+    await deleteProject(project.id);
   }
 
   async function submitProject(event: FormEvent) {
@@ -43,9 +76,10 @@ export function ProjectsPage() {
       setError('Le nom, la nature et un budget positif sont obligatoires.');
       return;
     }
-    if (budgetExceeded && !window.confirm('Le budget dépasse les intérêts accumulés disponibles. Imputer quand même ce projet ?')) return;
+    const existing = existingProject;
+    if (numericBudget > projectedAvailable && !window.confirm('Le budget dépasse les intérêts accumulés disponibles. Imputer quand même ce projet ?')) return;
     const project: Project = {
-      id: uid(),
+      id: existing?.id ?? uid(),
       avecId: activeAvec.id,
       name: name.trim(),
       nature: nature.trim(),
@@ -53,16 +87,11 @@ export function ProjectsPage() {
       memberIds,
       deadline,
       status,
-      createdAt: new Date().toISOString(),
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
     };
-    await addProject(project);
-    setName('');
-    setNature('');
-    setBudget('');
-    setDeadline(todayInput());
-    setStatus('En cours');
-    setMemberIds([]);
-    setError('');
+    if (existing) await updateProject(project);
+    else await addProject(project);
+    resetForm();
     setShowForm(false);
   }
 
@@ -77,7 +106,7 @@ export function ProjectsPage() {
           <h1 className="text-2xl font-bold text-slate-900">Projets</h1>
           <p className="text-sm text-slate-500">Intérêts disponibles : {formatMoney(metrics?.totalInterestAvailable ?? 0, activeAvec.currency)}</p>
         </div>
-        <Button onClick={() => setShowForm(true)}>+ Nouveau projet</Button>
+        <Button onClick={() => { resetForm(); setShowForm(true); }}>+ Nouveau projet</Button>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -110,13 +139,17 @@ export function ProjectsPage() {
               <p className="mt-2 text-sm text-slate-500">
                 Membres dédiés : {project.memberIds.length ? project.memberIds.map((id) => members.find((member) => member.id === id)?.fullName ?? 'Membre supprimé').join(', ') : 'aucun'}
               </p>
+              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                <Button variant="ghost" className="min-h-9 px-2 py-1 text-xs" onClick={() => openEdit(project)}>Modifier</Button>
+                <Button variant="ghost" className="min-h-9 px-2 py-1 text-xs text-red-600" onClick={() => removeProject(project)}>Supprimer</Button>
+              </div>
             </Card>
           ))}
         </div>
       )}
 
       {showForm && (
-        <Modal title="Nouveau projet" onClose={() => setShowForm(false)} wide>
+        <Modal title={editingId ? 'Modifier le projet' : 'Nouveau projet'} onClose={() => { setShowForm(false); resetForm(); }} wide>
           <form onSubmit={submitProject} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nom du projet"><TextInput value={name} onChange={(event) => setName(event.target.value)} required /></Field>
@@ -142,11 +175,11 @@ export function ProjectsPage() {
             </Field>
             {budgetExceeded && (
               <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-                Alerte : ce budget dépasse les intérêts accumulés disponibles de {formatMoney(Math.abs((metrics?.totalInterestAvailable ?? 0) - numericBudget), activeAvec.currency)}.
+                Alerte : ce budget dépasse les intérêts accumulés disponibles de {formatMoney(Math.abs(projectedAvailable - numericBudget), activeAvec.currency)}.
               </p>
             )}
             {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-            <Button type="submit" className="w-full">Enregistrer le projet</Button>
+            <Button type="submit" className="w-full">{editingId ? 'Enregistrer les modifications' : 'Enregistrer le projet'}</Button>
           </form>
         </Modal>
       )}
