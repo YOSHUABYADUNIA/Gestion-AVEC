@@ -1,0 +1,26 @@
+{
+  "name": "Gestion AVEC — Épargne et Crédit",
+  "short_name": "Gestion AVEC",
+  "description": "Gestion hors ligne multi-associations villageoises d'épargne et de crédit",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
