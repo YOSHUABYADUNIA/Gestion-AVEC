@@ -6,12 +6,36 @@ import { useApp } from '../store/AppStore';
 import type { InterestMode } from '../types';
 
 export function SettingsPage({ onBack }: { onBack: () => void }) {
-  const { data, activeAvec, changeInterestMode, importData, resetData } = useApp();
+  const { data, activeAvec, changeInterestMode, updateAvec, deleteAvec, importData, resetData } = useApp();
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [editingAvec, setEditingAvec] = useState(false);
+  const [avecName, setAvecName] = useState('');
+  const [avecCurrency, setAvecCurrency] = useState('BIF');
+
+  async function submitAvec(event: FormEvent) {
+    event.preventDefault();
+    if (!activeAvec) return;
+    if (!avecName.trim() || !avecCurrency.trim()) {
+      setError('Le nom et la devise de l’AVEC sont obligatoires.');
+      return;
+    }
+    await updateAvec({ ...activeAvec, name: avecName.trim(), currency: avecCurrency.trim().toUpperCase() });
+    setEditingAvec(false);
+    setMessage('AVEC modifiée avec succès.');
+    setError('');
+  }
+
+  async function removeAvec() {
+    if (!activeAvec) return;
+    if (!window.confirm(`Supprimer ${activeAvec.name} et toutes ses données ? Cette action est irréversible.`)) return;
+    await deleteAvec(activeAvec.id);
+    setEditingAvec(false);
+    setMessage('AVEC et données associées supprimées.');
+  }
 
   async function submitPin(event: FormEvent) {
     event.preventDefault();
@@ -75,6 +99,27 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
               </select>
             </Field>
             <p className="mt-2 text-xs text-slate-500">Ce réglage s’applique aux nouveaux calculs de la caisse d’intérêts.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditingAvec(true);
+                  setAvecName(activeAvec.name);
+                  setAvecCurrency(activeAvec.currency);
+                  setError('');
+                }}
+              >
+                Modifier l’AVEC
+              </Button>
+              <Button variant="danger" onClick={removeAvec}>Supprimer l’AVEC</Button>
+            </div>
+            {editingAvec && (
+              <form onSubmit={submitAvec} className="mt-4 space-y-3 rounded-xl bg-slate-50 p-3">
+                <Field label="Nom de l’AVEC"><TextInput value={avecName} onChange={(event) => setAvecName(event.target.value)} required /></Field>
+                <Field label="Devise"><TextInput value={avecCurrency} maxLength={3} onChange={(event) => setAvecCurrency(event.target.value.toUpperCase())} required /></Field>
+                <Button type="submit">Enregistrer les modifications</Button>
+              </form>
+            )}
           </div>
         )}
       </Card>
@@ -107,8 +152,9 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         <h2 className="text-lg font-bold text-slate-900">Guide rapide — Android</h2>
         <ol className="mt-3 list-inside list-decimal space-y-2 text-sm text-slate-600">
           <li>Publiez le dossier <code>dist</code> en HTTPS pour installer la PWA.</li>
-          <li>Pour Capacitor : <code>npm i @capacitor/core @capacitor/cli @capacitor/android</code>.</li>
-          <li>Initialisez Capacitor à la racine du projet, ajoutez Android puis lancez <code>npx cap sync</code>.</li>
+          <li>Le workflow GitHub Actions compile automatiquement un APK debug.</li>
+          <li>En local, utilisez Node.js 24 et Java 21 avec la configuration Capacitor incluse.</li>
+          <li>Ajoutez Android avec <code>npx cap add android</code>, puis lancez <code>npx cap sync android</code>.</li>
           <li>Ouvrez le projet Android dans Android Studio et générez l’APK/AAB.</li>
           <li>Pour TWA, hébergez la PWA en HTTPS et utilisez Bubblewrap ou un outil équivalent.</li>
         </ol>

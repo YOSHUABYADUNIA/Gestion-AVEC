@@ -10,10 +10,13 @@ PWA offline-first en français pour gérer plusieurs Associations Villageoises d
 - Membres avec recherche, fonctions, cotisations initiales et fiche détaillée.
 - Dépenses, crédits avec intérêts et remboursements, épargnes, frais administratifs et pénalités.
 - Projets avec membres dédiés et imputation du budget sur les intérêts disponibles.
+- Modification et suppression des AVEC, membres, opérations et projets, avec gestion des dépendances.
 - Paramètres : mode de comptabilisation des intérêts, PIN, export/import JSON, réinitialisation et guide Android.
 - Manifest PWA et service worker pour une installation autonome et un usage hors ligne.
 
 ## Développement
+
+Utilisez Node.js 24 pour Capacitor 9.
 
 ```bash
 npm install
@@ -39,13 +42,17 @@ Hébergez `dist` en HTTPS, ouvrez l’URL dans Chrome Android puis choisissez «
 
 ```bash
 npm run build
-npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "Gestion AVEC" com.exemple.gestionavec --web-dir=dist
 npx cap add android
 npx cap sync android
 ```
 
-Ouvrez ensuite `android` dans Android Studio pour générer l’APK ou l’AAB.
+La configuration `capacitor.config.ts` est déjà incluse. Utilisez Java 21 pour compiler le projet Android généré.
+
+## Compilation APK avec GitHub Actions
+
+Le workflow [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) installe Node.js 24, Java 21 et le SDK Android 37, exécute les tests, compile la PWA puis génère un APK debug. L’APK est disponible dans les artifacts du workflow après chaque push ou pull request.
+
+Ouvrez ensuite `android` dans Android Studio pour générer également un AAB si nécessaire.
 
 ## Sauvegarde
 

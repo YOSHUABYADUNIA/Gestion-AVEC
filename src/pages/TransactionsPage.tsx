@@ -1,34 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Badge, Button, Card, EmptyState, Field, Modal, SelectInput, TextArea, TextInput } from '../components/ui';
+import { TransactionFormModal } from '../components/TransactionFormModal';
+import { Badge, Button, Card, EmptyState, Field, Modal, SelectInput, TextInput } from '../components/ui';
 import { getCreditStatus } from '../services/avecCalculator';
 import { useApp } from '../store/AppStore';
-import { PENALTY_TYPES, TRANSACTION_LABELS, type PenaltyType, type Transaction, type TransactionType } from '../types';
+import { TRANSACTION_LABELS, type Transaction, type TransactionType } from '../types';
 import { formatDate, formatMoney, memberName, todayInput, uid } from '../utils';
 
-const MAIN_TYPES: TransactionType[] = ['expense', 'credit', 'savings', 'admin_fee', 'penalty'];
-
 export function TransactionsPage() {
-  const { data, activeAvec, metrics, addTransaction } = useApp();
+  const { data, activeAvec, metrics, addTransaction, updateTransaction, deleteTransaction } = useApp();
   const [showForm, setShowForm] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [memberFilter, setMemberFilter] = useState('all');
   const [repaymentCreditId, setRepaymentCreditId] = useState<string | null>(null);
-
-  const [type, setType] = useState<TransactionType>('savings');
-  const [memberId, setMemberId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(todayInput());
-  const [reason, setReason] = useState('');
-  const [direction, setDirection] = useState<'deposit' | 'withdrawal'>('deposit');
-  const [depositDate, setDepositDate] = useState(todayInput());
-  const [withdrawalDate, setWithdrawalDate] = useState('');
-  const [startDate, setStartDate] = useState(todayInput());
-  const [dueDate, setDueDate] = useState('');
-  const [interestRate, setInterestRate] = useState('0');
-  const [witnesses, setWitnesses] = useState('');
-  const [collateral, setCollateral] = useState('');
-  const [penaltyType, setPenaltyType] = useState<PenaltyType>('Retard');
-  const [error, setError] = useState('');
   const [repaymentAmount, setRepaymentAmount] = useState('');
   const [repaymentDate, setRepaymentDate] = useState(todayInput());
   const [repaymentError, setRepaymentError] = useState('');
@@ -50,82 +34,20 @@ export function TransactionsPage() {
     ? getCreditStatus(selectedCredit, activeTransactions, activeAvec.interestMode)
     : null;
 
-  function changeType(nextType: TransactionType) {
-    setType(nextType);
-    setError('');
-    if (nextType === 'penalty' && penaltyType === 'Ponctualité') setAmount('0');
-  }
-
-  function changePenaltyType(nextType: PenaltyType) {
-    setPenaltyType(nextType);
-    if (nextType === 'Ponctualité') setAmount('0');
-  }
-
-  async function submitTransaction(event: FormEvent) {
-    event.preventDefault();
-    if (!activeAvec || !metrics) return;
-    const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount < 0 || (type !== 'penalty' && numericAmount <= 0)) {
-      setError('Saisissez un montant valide.');
-      return;
-    }
-    if (type !== 'expense' && !memberId) {
-      setError('Sélectionnez un membre.');
-      return;
-    }
-    const base: Transaction = {
-      id: uid(),
-      avecId: activeAvec.id,
-      type,
-      memberId: memberId || undefined,
-      amount: type === 'penalty' && penaltyType === 'Ponctualité' ? 0 : numericAmount,
-      date,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (type === 'expense') {
-      if (!reason.trim()) {
-        setError('Le motif de la dépense est obligatoire.');
-        return;
-      }
-      if (numericAmount > metrics.totalAdminFees && !window.confirm('Les frais administratifs sont insuffisants. Continuer la dépense ?')) return;
-      await addTransaction({ ...base, reason: reason.trim() });
-    } else if (type === 'credit') {
-      if (!startDate || !dueDate) {
-        setError('Les dates de départ et de remboursement sont obligatoires.');
-        return;
-      }
-      await addTransaction({
-        ...base,
-        date: startDate,
-        startDate,
-        dueDate,
-        interestRate: Number(interestRate) || 0,
-        interestAmount: Math.round(numericAmount * (Number(interestRate) || 0)) / 100,
-        reason: reason.trim(),
-        witnesses: witnesses.trim(),
-        collateral: collateral.trim(),
-      });
-    } else if (type === 'savings') {
-      const savingsDate = direction === 'deposit' ? depositDate : withdrawalDate || todayInput();
-      await addTransaction({
-        ...base,
-        date: savingsDate,
-        direction,
-        depositDate,
-        withdrawalDate: direction === 'withdrawal' ? withdrawalDate : undefined,
-      });
-    } else if (type === 'admin_fee') {
-      await addTransaction(base);
-    } else if (type === 'penalty') {
-      await addTransaction({ ...base, penaltyType, amount: penaltyType === 'Ponctualité' ? 0 : numericAmount });
-    }
+  function closeForm() {
     setShowForm(false);
-    setError('');
-    setAmount('');
-    setReason('');
-    setWitnesses('');
-    setCollateral('');
+    setEditingTransaction(null);
+  }
+
+  async function saveOperation(operation: Transaction) {
+    if (editingTransaction) await updateTransaction(operation);
+    else await addTransaction(operation);
+  }
+
+  async function removeOperation(transaction: Transaction) {
+    const warning = transaction.type === 'credit' ? ' Les remboursements liés seront également supprimés.' : '';
+    if (!window.confirm(`Supprimer cette opération ?${warning}`)) return;
+    await deleteTransaction(transaction.id);
   }
 
   async function submitRepayment(event: FormEvent) {
@@ -156,8 +78,6 @@ export function TransactionsPage() {
     return <EmptyState title="Créer une AVEC d’abord" description="Les opérations sont enregistrées dans l’AVEC active." />;
   }
 
-  const amountLabel = type === 'credit' ? 'Montant principal' : type === 'savings' && direction === 'withdrawal' ? 'Montant du retrait' : 'Montant';
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -165,7 +85,7 @@ export function TransactionsPage() {
           <h1 className="text-2xl font-bold text-slate-900">Contributions</h1>
           <p className="text-sm text-slate-500">Opérations de {activeAvec.name}</p>
         </div>
-        <Button onClick={() => setShowForm(true)}>+ Nouvelle opération</Button>
+        <Button onClick={() => { setEditingTransaction(null); setShowForm(true); }}>+ Nouvelle opération</Button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -184,7 +104,7 @@ export function TransactionsPage() {
       ) : (
         <div className="space-y-3">
           {history.map((transaction) => {
-            const status = transaction.type === 'credit' && activeAvec
+            const status = transaction.type === 'credit'
               ? getCreditStatus(transaction, activeTransactions, activeAvec.interestMode)
               : null;
             return (
@@ -208,23 +128,25 @@ export function TransactionsPage() {
                       </p>
                     )}
                   </div>
-                  <div className="text-right">
-                    <p className="text-lg font-bold text-slate-900">{formatMoney(transaction.amount, activeAvec.currency)}</p>
-                    {transaction.type === 'credit' && status && status.outstanding > 0 && (
-                      <Button
-                        variant="secondary"
-                        className="mt-2 min-h-9 px-3 py-1 text-xs"
-                        onClick={() => {
-                          setRepaymentCreditId(transaction.id);
-                          setRepaymentAmount(String(status.outstanding));
-                          setRepaymentDate(todayInput());
-                          setRepaymentError('');
-                        }}
-                      >
-                        Rembourser
-                      </Button>
-                    )}
-                  </div>
+                  <p className="text-lg font-bold text-slate-900">{formatMoney(transaction.amount, activeAvec.currency)}</p>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-xs" onClick={() => { setEditingTransaction(transaction); setShowForm(true); }}>Modifier</Button>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-xs text-red-600" onClick={() => removeOperation(transaction)}>Supprimer</Button>
+                  {transaction.type === 'credit' && status && status.outstanding > 0 && (
+                    <Button
+                      variant="secondary"
+                      className="min-h-9 px-3 py-1 text-xs"
+                      onClick={() => {
+                        setRepaymentCreditId(transaction.id);
+                        setRepaymentAmount(String(status.outstanding));
+                        setRepaymentDate(todayInput());
+                        setRepaymentError('');
+                      }}
+                    >
+                      Rembourser
+                    </Button>
+                  )}
                 </div>
               </Card>
             );
@@ -233,89 +155,10 @@ export function TransactionsPage() {
       )}
 
       {showForm && (
-        <Modal title="Nouvelle opération" onClose={() => setShowForm(false)} wide>
-          <form onSubmit={submitTransaction} className="space-y-4">
-            <Field label="Type d’opération">
-              <SelectInput value={type} onChange={(event) => changeType(event.target.value as TransactionType)}>
-                {MAIN_TYPES.map((item) => <option key={item} value={item}>{TRANSACTION_LABELS[item]}</option>)}
-              </SelectInput>
-            </Field>
-
-            {type !== 'expense' && (
-              <Field label="Membre">
-                <SelectInput value={memberId} onChange={(event) => setMemberId(event.target.value)} required>
-                  <option value="">Sélectionner un membre</option>
-                  {members.map((member) => <option key={member.id} value={member.id}>{member.fullName} ({member.uniqueId})</option>)}
-                </SelectInput>
-              </Field>
-            )}
-
-            {type === 'savings' && (
-              <Field label="Sens de l’opération">
-                <SelectInput value={direction} onChange={(event) => setDirection(event.target.value as 'deposit' | 'withdrawal')}>
-                  <option value="deposit">Dépôt</option>
-                  <option value="withdrawal">Retrait</option>
-                </SelectInput>
-              </Field>
-            )}
-
-            <Field label={amountLabel}>
-              <TextInput type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required={type !== 'penalty'} />
-            </Field>
-
-            {(type === 'expense' || type === 'admin_fee' || type === 'penalty') && (
-              <Field label="Date"><TextInput type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></Field>
-            )}
-
-            {(type === 'expense' || type === 'credit') && (
-              <Field label={type === 'expense' ? 'Motif' : 'Motif du crédit'}>
-                <TextInput value={reason} onChange={(event) => setReason(event.target.value)} required={type === 'expense'} />
-              </Field>
-            )}
-
-            {type === 'credit' && (
-              <>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Date de départ"><TextInput type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required /></Field>
-                  <Field label="Date de remboursement"><TextInput type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} required /></Field>
-                  <Field label="Taux d’intérêt (%)"><TextInput type="number" min="0" step="0.01" value={interestRate} onChange={(event) => setInterestRate(event.target.value)} /></Field>
-                </div>
-                <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">
-                  Intérêts comptabilisés {activeAvec.interestMode === 'origination' ? 'à l’octroi' : 'au remboursement'} selon les paramètres de l’AVEC.
-                </p>
-                <Field label="Témoins"><TextInput value={witnesses} onChange={(event) => setWitnesses(event.target.value)} /></Field>
-                <Field label="Gage / garantie"><TextArea rows={2} value={collateral} onChange={(event) => setCollateral(event.target.value)} /></Field>
-              </>
-            )}
-
-            {type === 'savings' && direction === 'deposit' && (
-              <Field label="Date de dépôt"><TextInput type="date" value={depositDate} onChange={(event) => setDepositDate(event.target.value)} required /></Field>
-            )}
-            {type === 'savings' && direction === 'withdrawal' && (
-              <Field label="Date de retrait (optionnel)"><TextInput type="date" value={withdrawalDate} onChange={(event) => setWithdrawalDate(event.target.value)} /></Field>
-            )}
-
-            {type === 'penalty' && (
-              <>
-                <Field label="Type de pénalité">
-                  <SelectInput value={penaltyType} onChange={(event) => changePenaltyType(event.target.value as PenaltyType)}>
-                    {PENALTY_TYPES.map((item) => <option key={item}>{item}</option>)}
-                  </SelectInput>
-                </Field>
-                {penaltyType === 'Ponctualité' && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Bonus de ponctualité : montant par défaut à 0, sans fausser les intérêts.</p>}
-              </>
-            )}
-
-            {type === 'expense' && metrics.totalAdminFees < Number(amount || 0) && (
-              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Attention : les frais administratifs disponibles sont inférieurs à cette dépense.</p>
-            )}
-            {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-            <Button type="submit" className="w-full">Enregistrer l’opération</Button>
-          </form>
-        </Modal>
+        <TransactionFormModal initial={editingTransaction} onClose={closeForm} onSave={saveOperation} />
       )}
 
-      {selectedCredit && selectedCreditStatus && activeAvec && (
+      {selectedCredit && selectedCreditStatus && (
         <Modal title="Enregistrer un remboursement" onClose={() => setRepaymentCreditId(null)}>
           <div className="mb-4 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">
             <p className="font-semibold">{memberName(members, selectedCredit.memberId)}</p>
