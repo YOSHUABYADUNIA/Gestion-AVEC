@@ -59,7 +59,7 @@ npx cap add android
 npx cap sync android
 ```
 
-Utilisez Node.js 24 et Java 21. Ouvrez le dossier `android` dans Android Studio pour compiler l’APK ou l’AAB.
+Utilisez Node.js 22 et Java 21. Ouvrez le dossier `android` dans Android Studio pour compiler l’APK ou l’AAB.
 
 ### Compilation automatique
 
