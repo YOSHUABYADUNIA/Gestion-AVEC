@@ -153,7 +153,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         <ol className="mt-3 list-inside list-decimal space-y-2 text-sm text-slate-600">
           <li>Publiez le dossier <code>dist</code> en HTTPS pour installer la PWA.</li>
           <li>Le workflow GitHub Actions compile automatiquement un APK debug.</li>
-          <li>En local, utilisez Node.js 24 et Java 21 avec la configuration Capacitor incluse.</li>
+          <li>En local, utilisez Node.js 22 et Java 21 avec la configuration Capacitor incluse.</li>
           <li>Ajoutez Android avec <code>npx cap add android</code>, puis lancez <code>npx cap sync android</code>.</li>
           <li>Ouvrez le projet Android dans Android Studio et générez l’APK/AAB.</li>
           <li>Pour TWA, hébergez la PWA en HTTPS et utilisez Bubblewrap ou un outil équivalent.</li>

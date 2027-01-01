@@ -16,7 +16,7 @@ PWA offline-first en français pour gérer plusieurs Associations Villageoises d
 
 ## Développement
 
-Utilisez Node.js 24 pour Capacitor 9.
+Utilisez Node.js 22 pour Capacitor 8.
 
 ```bash
 npm install
@@ -50,7 +50,7 @@ La configuration `capacitor.config.ts` est déjà incluse. Utilisez Java 21 pour
 
 ## Compilation APK avec GitHub Actions
 
-Le workflow [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) installe Node.js 24, Java 21 et le SDK Android 37, exécute les tests, compile la PWA puis génère un APK debug. L’APK est disponible dans les artifacts du workflow après chaque push ou pull request.
+Le workflow [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) installe Node.js 22, Java 21 et le SDK Android 36, exécute les tests, compile la PWA puis génère un APK debug. L’APK est disponible dans les artifacts du workflow après chaque push ou pull request.
 
 Ouvrez ensuite `android` dans Android Studio pour générer également un AAB si nécessaire.
 
